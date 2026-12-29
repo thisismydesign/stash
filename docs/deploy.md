@@ -28,7 +28,7 @@ UMBER_PUBLIC_URL=https://api.example.com ../umber-vm/host/create-vm.sh stash htt
 
 Point a Cloudflare Tunnel at `http://127.0.0.1:8000` in the VM. Use that API's public URL for `VITE_SUPABASE_URL` and the Worker variable `SUPABASE_URL`. Use its publishable key for `VITE_SUPABASE_KEY`. Leave Auth sign-up disabled. The Stash signup route creates confirmed accounts and limits requests by address.
 
-For a preview, use a separate hostname and Worker or serve the built site through a second tunnel route. The existing deploy commands and main branch workflow target the live Supabase deployment. A copy of Stash needs both the database and the files in its private `images` bucket. Reconcile changes made since the copy before switching the live site.
+For a preview, use a separate hostname and Worker or serve the built site through a second tunnel route. A copy of Stash needs both the database and the files in its private `images` bucket. Reconcile changes made since the copy before switching the live site.
 
 ## Supabase
 
@@ -53,16 +53,10 @@ Optional: add a Custom Domain to the Worker in the Cloudflare dashboard (Setting
 
 ## CI
 
-`.github/workflows/ci.yml` deploys `main` and then runs the e2e specs against the site. It joins the tailnet with a Tailscale OAuth client that may tag devices `tag:ci`, and the tailnet's policy MUST let `tag:ci` reach the VM on 22 and 5432. The VM answers on 22 with OpenSSH, not Tailscale SSH, whose policy would block `tag:ci`. It reads these repository settings:
+Every push builds the Rust server and runs the browser suite against a disposable PostgreSQL database. On `main`, the workflow deploys the site to Cloudflare Workers and runs the public smoke tests.
 
-| Variables               | Secrets                |
-| ----------------------- | ---------------------- |
-| `SUPABASE_URL`          | `SUPABASE_DB_URL`      |
-| `VITE_SUPABASE_URL`     | `SUPABASE_SECRET_KEY`  |
-| `CLOUDFLARE_ACCOUNT_ID` | `VITE_SUPABASE_KEY`    |
-| `PRODUCTION_URL`        | `STASH_VM_SSH_KEY`     |
-| `STASH_TEST_EMAIL`      | `TS_OAUTH_CLIENT_ID`   |
-|                         | `TS_OAUTH_SECRET`      |
-|                         | `CLOUDFLARE_API_TOKEN` |
+Set the repository variables `UMBER_API_URL`, `UMBER_PUBLISHABLE_KEY`, `PRODUCTION_URL` and `CLOUDFLARE_ACCOUNT_ID`, and the secret `CLOUDFLARE_API_TOKEN`.
 
-`PRODUCTION_URL` is the site. `STASH_VM_SSH_KEY` is the private key behind `STASH_VM_SSH_KEY_FILE`. The rest match `.env.example`.
+For manual backend releases, set `UMBER_DEPLOYED_COMMIT` to the full commit you deployed. CI stops before publishing the site if the backend sources or migrations differ. Update the variable after a backend deploy and push again.
+
+For automatic backend releases, protect the VM's SSH hostname with Cloudflare Access and verify the application's audience in the tunnel. Set the secrets `TUNNEL_SERVICE_TOKEN_ID`, `TUNNEL_SERVICE_TOKEN_SECRET` and `UMBER_DEPLOY_KEY` (the VM's deploy-only private key). Set `UMBER_KNOWN_HOSTS` to the SSH hostname and the VM's verified public host key on one line. This enables deployment of the tested release before the site.

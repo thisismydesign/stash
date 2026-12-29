@@ -13,7 +13,8 @@ Personal notepad: boards of notes, lists and ideas, kept by the owner and their 
 ```
 app/                     web app; app/wrangler.jsonc deploys app/dist and worker.ts, which serves /llms.txt
 shared/                  the app–backend contract; see docs/technical.md
-supabase/functions/      stash (public API: agent docs, sign-up, key exchange), _shared
+server/                  Umber server and Rust handlers, release and test scripts
+supabase/functions/      shared agent docs and the alternative Supabase implementation
 supabase/migrations/     schema, policies, grants
 supabase/seed/           local data: the dev account (its boards from app/src/lib/demo)
 lint/                    custom ESLint rules; each file is on as an error
@@ -33,7 +34,8 @@ pnpm run lint && pnpm run typecheck && pnpm run test
 pnpm run e2e                                   # preview build + browser specs on the local stack
 E2E_BASE_URL=https://... pnpm run e2e          # same specs against a deployed site; needs .env
 pnpm run icons                                 # app/public PNG icons from favicon.svg, after changing it
-pnpm run supabase:deploy && pnpm run deploy    # the self-hosted instance, then the Worker; see docs/deploy.md
+server/release.sh /tmp/stash-release            # new directory, x86-64 Linux
+server/test.sh /tmp/stash-release               # local Umber stack with disposable PostgreSQL
 ```
 
 ## Rules

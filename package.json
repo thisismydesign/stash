@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Stash — boards for notes, lists and ideas that your agent keeps, on Supabase and Cloudflare.",
+  "description": "Stash — boards for notes, lists and ideas that your agent keeps, on Umber and Cloudflare.",
   "packageManager": "pnpm@11.8.0",
   "engines": {
     "node": ">=24"
@@ -19,7 +19,7 @@
     "supabase:deploy": "node --env-file-if-exists=.env supabase/deploy.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p app && deno check supabase/functions/stash/index.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p app",
     "test": "node --test \"tests/**/*.test.ts\"",
     "e2e": "playwright test"
   },
