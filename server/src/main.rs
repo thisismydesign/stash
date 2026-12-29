@@ -1,3 +1,4 @@
+mod pictures;
 use axum::{
     Extension, Json, Router,
     body::Bytes,
@@ -28,7 +29,12 @@ async fn main() -> anyhow::Result<()> {
         )
         .with_writer(std::io::stderr)
         .init();
-    let app = Umber::new(Config::from_env()?)?.function("stash", Access::Public, routes);
+    let app = Umber::new(Config::from_env()?)?
+        .function("stash", Access::Public, routes)
+        .function("pictures", Access::Session, pictures::routes);
+    if std::env::args().nth(1).as_deref() == Some("convert-pictures") {
+        return pictures::convert(app.context()).await;
+    }
     let address = std::env::var("UMBER_LISTEN").unwrap_or_else(|_| "127.0.0.1:8000".into());
     app.serve(tokio::net::TcpListener::bind(address).await?)
         .await?;
@@ -295,5 +301,14 @@ async fn image(State(app): State<App>, Query(params): Query<HashMap<String, Stri
         .sign_object(app.docs["bucket"].as_str().unwrap(), &path, 3600)
         .await
         .map_err(|_| missing())?;
+    let location = if pictures::is_pair(&path) {
+        let (_, query) = location.split_once('?').ok_or_else(missing)?;
+        format!(
+            "{}/_pictures/{path}?{query}",
+            app.ctx.site_url.trim_end_matches('/')
+        )
+    } else {
+        location
+    };
     Ok((Status::FOUND, [(header::LOCATION, location)]).into_response())
 }

@@ -5,6 +5,7 @@ import template from "./agent.ts";
 export type Endpoints = {
   /** Where the project's functions live. */
   functions: string;
+  pictures?: string;
   /** This function. */
   base: string;
   /** Project URL. */
@@ -16,6 +17,7 @@ export type Endpoints = {
 };
 
 export const endpoints = (e: Endpoints) => ({
+  ...(e.pictures && { pictures: e.pictures }),
   signup: `${e.base}/signup`,
   token: `${e.base}/token`,
   tokenRefresh: `${e.supabase}/auth/v1/token?grant_type=refresh_token`,
@@ -32,7 +34,7 @@ export const endpoints = (e: Endpoints) => ({
 
 export function agentInstructions(e: Endpoints) {
   const values: Record<string, string> = endpoints(e);
-  return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
+  return template(Boolean(e.pictures)).replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
     if (!(key in values)) throw new Error(`agent.ts: unknown placeholder {{${key}}}`);
     return values[key];
   });

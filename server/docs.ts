@@ -5,6 +5,7 @@ import { IMAGE_BUCKET } from "../shared/tables.ts";
 import { agentInstructions, endpoints, openapi } from "../supabase/functions/stash/docs.ts";
 
 const api = {
+  pictures: "{{url}}/functions/v1/pictures",
   functions: "{{url}}/functions/v1",
   base: "{{url}}/functions/v1/stash",
   supabase: "{{url}}",

@@ -1,6 +1,18 @@
 import { llmsTxt } from "./llms.ts";
+import { pictureRoute, servePicture } from "./pictures.ts";
 
-// Runs only for the paths in run_worker_first; everything else is a static asset.
 export default {
-  fetch: (_request: Request, env: { SUPABASE_URL: string }) => llmsTxt(env.SUPABASE_URL),
+  fetch(
+    request: Request,
+    env: { SUPABASE_URL: string },
+    ctx: { waitUntil(work: Promise<void>): void },
+  ) {
+    if (new URL(request.url).pathname.startsWith(pictureRoute + "/")) {
+      return servePicture(request, env.SUPABASE_URL, {
+        cache: (caches as CacheStorage & { default: Cache }).default,
+        waitUntil: (work) => ctx.waitUntil(work),
+      });
+    }
+    return llmsTxt(env.SUPABASE_URL);
+  },
 };

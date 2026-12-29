@@ -9,7 +9,15 @@ import {
 } from "react";
 import { isImageLink, readColumns, type Board, type BoardInput } from "@shared/tables.ts";
 import { demoBoard, demoBoards } from "./demo/index.ts";
-import { SIGNED_URL_SECONDS, removeImage, signImages, uploadImage } from "./images.ts";
+import { thumbnail } from "../../pictures.ts";
+import {
+  imagePaths,
+  removeImage,
+  signImages,
+  savedImages,
+  saveImages,
+  uploadImage,
+} from "./images.ts";
 import { supabase, useSession } from "./supabase.ts";
 import { useReloadOnReturn } from "./useReloadOnReturn.ts";
 
@@ -29,7 +37,7 @@ type Boards = {
   /** A file to upload, an https link, or null for none; the one before goes. */
   setPicture: (id: string, picture: File | string | null) => Promise<void>;
   /** What to show for a board's `image`; undefined while a file's signed URL is on its way. */
-  pictureSrc: (image: string | null) => string | undefined;
+  pictureSrc: (image: string | null, tile?: boolean) => string | undefined;
   /** Marks a board changed now, as the database does when one of its rows changes. */
   touch: (id: string) => void;
 };
@@ -72,11 +80,7 @@ export function BoardsProvider({ children }: { children: ReactNode }) {
   // Signed out: the example boards, kept in memory, so a visitor sees and tries the real thing.
   const local = session === null;
   const [boards, setBoards] = useState<Board[]>();
-  // A file's signed URL, kept through re-signing so a picture never blinks out; `at` says when it was last minted.
-  const [signed, setSigned] = useState<Record<string, { url?: string; at: number }>>({});
-  const signedNow = useRef(signed);
-  signedNow.current = signed;
-  // Re-signing runs on boards changes and on a timer, so an idle tab's pictures outlive their URLs.
+  const [signed, setSigned] = useState<ReturnType<typeof savedImages>>({});
   const [tick, setTick] = useState(0);
   const [error, setError] = useState<string>();
   const pending = useRef(new Map<string, Promise<unknown>>());
@@ -98,31 +102,44 @@ export function BoardsProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, []);
 
-  // Files are signed in one request per batch of paths that are new or ageing; links need nothing.
   useEffect(() => {
-    if (local || !boards) return;
+    if (local) saveImages(undefined, {});
+    setSigned({});
+  }, [local, owner]);
+
+  useEffect(() => {
+    if (!owner || !boards) return;
     const now = Date.now();
-    const stale = now - (SIGNED_URL_SECONDS * 1000) / 2;
-    const known = signedNow.current;
     const paths = [
-      ...new Set(boards.flatMap((b) => (b.image && !isImageLink(b.image) ? [b.image] : []))),
-    ];
-    const missing = paths.filter((p) => !known[p] || known[p].at < stale);
-    if (missing.length === 0 && Object.keys(known).every((p) => paths.includes(p))) return;
-    // A failed batch is dated 0: tried again on the next run, not at once.
-    const mark = (urls: Record<string, string>, at: number) =>
-      setSigned((s) =>
-        Object.fromEntries(
-          paths.map((p) => [p, missing.includes(p) ? { url: urls[p] ?? s[p]?.url, at } : s[p]]),
+      ...new Set(
+        boards.flatMap((b) =>
+          b.image && b.image.startsWith(owner + "/") ? imagePaths(b.image) : [],
         ),
-      );
-    mark({}, now);
-    if (missing.length === 0) return;
+      ),
+    ];
+    const cached = savedImages(owner, paths, now);
+    const missing = paths.filter((path) => !cached[path]);
+    const merge = (urls: Record<string, string>) => {
+      const next = { ...cached };
+      for (const [path, url] of Object.entries(urls)) next[path] = { url, at: now };
+      saveImages(owner, next);
+      setSigned(next);
+    };
+    if (!missing.length) return merge({});
+    let active = true;
+    setSigned((old) => ({ ...old, ...cached }));
     void signImages(missing).then(
-      (urls) => current.current === owner && mark(urls, now),
-      () => current.current === owner && mark({}, 0),
+      (urls) => {
+        if (active) merge(urls);
+      },
+      () => {
+        if (active) setSigned(cached);
+      },
     );
-  }, [boards, local, owner, tick]);
+    return () => {
+      active = false;
+    };
+  }, [boards, owner, tick]);
 
   useEffect(() => {
     if (local) return setBoards(demoBoards());
@@ -215,8 +232,12 @@ export function BoardsProvider({ children }: { children: ReactNode }) {
     if (before && !isImageLink(before) && !local) void removeImage(before);
   };
 
-  const pictureSrc = (image: string | null) =>
-    image === null ? undefined : isImageLink(image) ? image : signed[image]?.url;
+  const pictureSrc = (image: string | null, tile = false) =>
+    image === null
+      ? undefined
+      : isImageLink(image)
+        ? image
+        : (signed[tile ? thumbnail(image) : image]?.url ?? signed[image]?.url);
 
   const touch = (id: string) => {
     const updated_at = new Date().toISOString();

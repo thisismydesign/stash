@@ -2,12 +2,23 @@ import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Connect, type Plugin } from "vite";
 import { devSession } from "./dev-session.ts";
+import { pictureRoute, servePicture } from "./pictures.ts";
 import { llmsTxt } from "./llms.ts";
 
 // What worker.ts serves in production, for dev and preview.
 function llms(envDir: string): Plugin {
   const serve = (middlewares: Connect.Server, mode: string) => {
     const { VITE_SUPABASE_URL } = loadEnv(mode, envDir, "VITE_");
+    middlewares.use(pictureRoute, async (req, res) => {
+      const url = new URL(pictureRoute + req.url, "http://localhost");
+      const response = await servePicture(
+        new Request(url, { method: req.method }),
+        VITE_SUPABASE_URL,
+      );
+      res.statusCode = response.status;
+      response.headers.forEach((value, name) => res.setHeader(name, value));
+      res.end(Buffer.from(await response.arrayBuffer()));
+    });
     middlewares.use("/llms.txt", async (_req, res) => {
       const response = await llmsTxt(VITE_SUPABASE_URL);
       res.statusCode = response.status;

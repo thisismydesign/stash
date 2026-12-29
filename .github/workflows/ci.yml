@@ -74,6 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency: deploy
     env:
+      VITE_UMBER_PICTURES: "true"
       VITE_SUPABASE_URL: ${{ vars.UMBER_API_URL }}
       VITE_SUPABASE_KEY: ${{ vars.UMBER_PUBLISHABLE_KEY }}
     steps:

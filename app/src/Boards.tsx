@@ -119,7 +119,7 @@ function Tile({ board, color, onOpen, onError }: Omit<ListProps, "boards"> & { b
         <Stack gap="xs" style={{ flex: 1 }}>
           {board.image && (
             <div style={{ margin: "calc(var(--card-padding) * -1)", marginBottom: 0 }}>
-              <Picture src={pictureSrc(board.image)} height={120} />
+              <Picture src={pictureSrc(board.image, true)} height={120} />
             </div>
           )}
           <Group gap={6} wrap="nowrap" pr={28}>

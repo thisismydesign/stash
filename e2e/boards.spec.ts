@@ -386,7 +386,11 @@ test("gives a board a picture by link or upload, and shows it while shared", asy
   browser,
 }) => {
   const session = await signIn(page);
-  const id = await seed(request, session, { title: "e2e Garden", kind: "markdown", content: "" });
+  const id = await seed(request, session, {
+    title: "e2e Garden",
+    kind: "markdown",
+    content: "Spring",
+  });
   await page.goto("/");
   const tile = page.getByRole("button", { name: /^e2e Garden/ });
   await page.getByRole("button", { name: "Actions for e2e Garden" }).click();
@@ -406,7 +410,19 @@ test("gives a board a picture by link or upload, and shows it while shared", asy
   await dialog.getByLabel("Upload").click();
   await (await chooser).setFiles({ name: "x.png", mimeType: "image/png", buffer: PNG });
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(tile.locator("img")).toHaveAttribute("src", /\/storage\/v1\/object\/sign\/images\//);
+  const pairs = process.env.VITE_UMBER_PICTURES === "true";
+  await expect(tile.locator("img")).toHaveAttribute(
+    "src",
+    pairs ? /^\/_pictures\/.+\.thumb\?token=/ : /\/storage\/v1\/object\/sign\/images\//,
+  );
+  const src = await tile.locator("img").getAttribute("src");
+  let signings = 0;
+  page.on("request", (req) => {
+    if (req.method() === "POST" && req.url().endsWith("/object/sign/images")) signings++;
+  });
+  await page.reload();
+  await expect(tile.locator("img")).toHaveAttribute("src", src!);
+  expect(signings).toBe(0);
   await expect
     .poll(() => tile.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(1);
@@ -418,6 +434,18 @@ test("gives a board a picture by link or upload, and shows it while shared", asy
     ).json()) as { image: string }[]
   )[0].image;
   expect(path).toMatch(new RegExp(`^${session.user.id}/`));
+
+  if (pairs) {
+    expect(path.endsWith(".full")).toBe(true);
+    const items = await admin().storage.from("images").list(session.user.id);
+    expect(items.data?.map((file) => file.name).sort()).toEqual([
+      path.split("/")[1],
+      path.split("/")[1].replace(".full", ".thumb"),
+    ]);
+    await tile.click();
+    await expect(page.locator("img")).toHaveAttribute("src", /^\/_pictures\/.+\.full\?token=/);
+    await page.goto("/");
+  }
 
   // The file is private: the token is the only way in for a reader, and only while the board is shared.
   const reader = await browser.newContext();
@@ -449,6 +477,54 @@ test("gives a board a picture by link or upload, and shows it while shared", asy
   await expect
     .poll(async () => (await admin().storage.from("images").list(session.user.id)).data?.length)
     .toBe(0);
+});
+
+test("stores a smaller tile and preserves full dimensions on Umber", async ({ page, request }) => {
+  test.skip(process.env.VITE_UMBER_PICTURES !== "true");
+  const session = await signIn(page);
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1920;
+    canvas.height = 1080;
+    const ctx = canvas.getContext("2d")!;
+    const gradient = ctx.createLinearGradient(0, 0, 1920, 1080);
+    gradient.addColorStop(0, "navy");
+    gradient.addColorStop(1, "orange");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 1920, 1080);
+    return canvas.toDataURL().split(",")[1];
+  });
+  const data = Buffer.from(png, "base64");
+  const endpoint = SUPABASE_URL + "/functions/v1/pictures";
+  const headers = { ...restHeaders(session), "Content-Type": "image/png" };
+  const response = await request.post(endpoint, { headers, data });
+  expect(response.ok()).toBe(true);
+  const { path, thumbnail } = await response.json();
+  const bucket = admin().storage.from("images");
+  const read = async (name: string) => {
+    const { data: blob, error } = await bucket.download(name);
+    expect(error).toBeNull();
+    expect(blob!.type).toBe("image/webp");
+    const base64 = Buffer.from(await blob!.arrayBuffer()).toString("base64");
+    const size = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
+    }, "data:image/webp;base64," + base64);
+    return { size, bytes: blob!.size };
+  };
+  const full = await read(path);
+  const small = await read(thumbnail);
+  expect(full.size).toEqual([1920, 1080]);
+  expect(small.size).toEqual([720, 405]);
+  expect(full.bytes).toBeLessThan(data.length);
+  expect(small.bytes).toBeLessThan(full.bytes);
+  const anonymous = await request.post(endpoint, {
+    headers: { apikey: headers.apikey, "Content-Type": "image/png" },
+    data,
+  });
+  expect(anonymous.status()).toBe(401);
 });
 
 test("renders an HTML board in a sandbox", async ({ page, request }) => {

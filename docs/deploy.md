@@ -60,3 +60,9 @@ Set the repository variables `UMBER_API_URL`, `UMBER_PUBLISHABLE_KEY`, `PRODUCTI
 For manual backend releases, set `UMBER_DEPLOYED_COMMIT` to the full commit you deployed. CI stops before publishing the site if the backend sources or migrations differ. Update the variable after a backend deploy and push again.
 
 For automatic backend releases, protect the VM's SSH hostname with Cloudflare Access and verify the application's audience in the tunnel. Set the secrets `TUNNEL_SERVICE_TOKEN_ID`, `TUNNEL_SERVICE_TOKEN_SECRET` and `UMBER_DEPLOY_KEY` (the VM's deploy-only private key). Set `UMBER_KNOWN_HOSTS` to the SSH hostname and the VM's verified public host key on one line. This enables deployment of the tested release before the site.
+
+### Board pictures on Umber
+
+Set `VITE_UMBER_PICTURES=true` when building the app with the Stash Worker. CI sets it. The API's site URL MUST point to that Worker. No Cloudflare Cache Rule or new secret is needed.
+
+For older uploads, run `server convert-pictures` once with the server's normal configuration. Each board switches only after both objects are saved and the source still matches. It retains its edit time. The command skips links and converted boards. Original objects remain private for recovery.

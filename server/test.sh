@@ -41,6 +41,7 @@ for _ in {1..20}; do
 done
 kill -0 "$pid"
 curl -fsS "$UMBER_PUBLIC_URL/healthz"
+export VITE_UMBER_PICTURES=true
 export SUPABASE_URL="$UMBER_PUBLIC_URL" VITE_SUPABASE_URL="$UMBER_PUBLIC_URL"
 export VITE_SUPABASE_KEY="$UMBER_PUBLISHABLE_KEYS" SUPABASE_SECRET_KEY="$UMBER_SECRET_KEYS"
 pnpm exec playwright test --workers=4 --reporter=list

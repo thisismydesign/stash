@@ -1,5 +1,11 @@
 // Served at /agent and as the site's /llms.txt, with the {{placeholders}} filled in by docs.ts. Markdown; backticks are escaped.
-export default `# Stash for agents
+const pairedUpload = `- Upload the file with \`POST {{pictures}}\` and its \`Content-Type\` (PNG, JPEG, GIF, WebP or AVIF, up to 5 MB). The response gives two private paths, \`path\` for the full picture and \`thumbnail\` for the tile. Set the board's \`image\` to \`path\` with \`PATCH\`. Use a fresh upload for each board.
+- To remove a picture, \`PATCH\` the board with \`{"image": null}\`. After replacing or removing it, delete both old files with \`DELETE {{storage}}/object/images\` and \`{"prefixes":["<path>","<thumbnail>"]}\`. The thumbnail ends in \`.thumb\` in place of \`.full\`. Older single files have only one path.`;
+
+const singleUpload = `- Upload: \`POST {{storage}}/object/images/<user_id>/<name>\` with the file as the body and its \`Content-Type\` (PNG, JPEG, GIF, WebP or AVIF, up to 5 MB); then \`PATCH\` the board with \`{"image": "<user_id>/<name>"}\`.
+- Remove: \`PATCH\` the board with \`{"image": null}\`, then \`DELETE {{storage}}/object/images/<user_id>/<name>\`.`;
+
+export default (paired: boolean) => `# Stash for agents
 
 Stash ({{site}}) is the user's personal notepad: boards of notes, lists and ideas. You keep it for them. When they mention something to remember, buy, do, plan or look at, file it on the right board; when they ask what is up, read the boards and tell them.
 
@@ -62,8 +68,7 @@ A table's rows are in \`rows\`: \`id\`, \`board_id\`, \`data\`, \`created_at\`, 
 
 Pictures go in the private \`images\` bucket, under a folder named by the user's id (\`GET {{user}}\` returns it as \`id\`), with the same headers as above:
 
-- Upload: \`POST {{storage}}/object/images/<user_id>/<name>\` with the file as the body and its \`Content-Type\` (PNG, JPEG, GIF, WebP or AVIF, up to 5 MB); then \`PATCH\` the board with \`{"image": "<user_id>/<name>"}\`.
-- Remove: \`PATCH\` the board with \`{"image": null}\`, then \`DELETE {{storage}}/object/images/<user_id>/<name>\`.
+${paired ? pairedUpload : singleUpload}
 - Read: \`POST {{storage}}/object/sign/images/<user_id>/<name>\` with JSON \`{"expiresIn": 3600}\` returns a \`signedURL\`, relative to \`{{storage}}\`.
 
 Sessions and this document are described at {{openapi}}.
