@@ -5,7 +5,8 @@ Purpose: the stack and the principles every change MUST respect. Intent, not imp
 ## Stack
 
 - App: React + Mantine via Vite, static assets on Cloudflare Workers. Addresses are paths (`/b/<id>`, `/s/<token>`); the host serves the app for any path that is not a file.
-- Backend: Supabase — Postgres, Auth (email + password, no emails sent), Edge Functions (Deno). Self-hosted in a VM; [supabase-vm](https://github.com/thisismydesign/supabase-vm) describes that setup, `docs/deploy.md` how Stash lands on it. The one deviation from that description: the VM has 3 GiB of memory, not 4.
+- The Umber deployment runs the Stash routes in Rust inside the server. Both backends use the same migrations and agent documentation. See [deployment](deploy.md#umber).
+- Live backend: Supabase — Postgres, Auth (email + password, no emails sent), Edge Functions (Deno). Self-hosted in a VM; [supabase-vm](https://github.com/thisismydesign/supabase-vm) describes that setup, `docs/deploy.md` how Stash lands on it. The one deviation from that description: the VM has 3 GiB of memory, not 4.
 - Data: the owner's boards, written by them in the app or by their agent through the REST API.
 
 ## Model

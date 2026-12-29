@@ -22,6 +22,7 @@
   },
   "include": [
     "shared/**/*.ts",
+    "server/docs.ts",
     "lint/**/*.ts",
     "tests/**/*.ts",
     "e2e/**/*.ts",

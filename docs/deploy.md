@@ -1,6 +1,34 @@
 # Deploy your own
 
-Stash runs on Supabase (database, auth, Edge Function) and a Cloudflare Worker (the web app). Supabase may be self-hosted or a hosted project; the code is the same, only how it gets there differs.
+Stash can run on Umber or Supabase. Each deployment has its own frontend, API and database.
+
+## Umber
+
+The Rust server includes Umber and the Stash routes under `/functions/v1/stash`. Node 24 builds the agent instructions and OpenAPI document from the same templates used by Supabase. The VM runs neither Node nor Deno.
+
+Build on x86-64 Linux with Rust and Node 24. Use a new directory for each release.
+
+```sh
+server/release.sh /tmp/stash-release
+```
+
+Run the browser tests with Docker, pnpm and Playwright installed. They start a disposable PostgreSQL 17 database and use ports 18471 and 4199.
+
+```sh
+pnpm install --frozen-lockfile
+server/test.sh /tmp/stash-release
+```
+
+On the host, create a project with [umber-vm](https://github.com/thisismydesign/umber-vm) and deploy the release. For example, with the two repos side by side and a domain on Cloudflare, run these commands from the Stash repo.
+
+```sh
+UMBER_PUBLIC_URL=https://api.example.com ../umber-vm/host/create-vm.sh stash https://stash.example.com 2 1GiB 10GiB
+../umber-vm/host/deploy.sh stash /tmp/stash-release
+```
+
+Point a Cloudflare Tunnel at `http://127.0.0.1:8000` in the VM. Use that API's public URL for `VITE_SUPABASE_URL` and the Worker variable `SUPABASE_URL`. Use its publishable key for `VITE_SUPABASE_KEY`. Leave Auth sign-up disabled. The Stash signup route creates confirmed accounts and limits requests by address.
+
+For a preview, use a separate hostname and Worker or serve the built site through a second tunnel route. The existing deploy commands and main branch workflow target the live Supabase deployment. A copy of Stash needs both the database and the files in its private `images` bucket. Reconcile changes made since the copy before switching the live site.
 
 ## Supabase
 
